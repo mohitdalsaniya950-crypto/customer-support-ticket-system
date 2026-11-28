@@ -43,6 +43,18 @@ npm run dev
 Open the Vite URL (normally `http://localhost:5173`). Set `CLIENT_URL` in the backend environment if the frontend uses a different origin.
 For a non-local API, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_URL` to the public API base URL.
 
+## Deploy to Render
+
+The root `render.yaml` defines a free Node web service for the API and a static site for the frontend.
+
+1. Create a MongoDB Atlas database for this demo and add a database user.
+2. In Render, choose **New → Blueprint**, connect this GitHub repository, and apply `render.yaml`.
+3. Enter the Atlas connection string for the API service's `MONGO_URI` when Render requests it. Keep this value private; do not commit it or paste it into chat.
+4. After the services are created, verify the frontend and API URLs match `CLIENT_URL` and `VITE_API_URL` in the Blueprint. The API health check is `/api/health`.
+5. To populate a dedicated demo database, run `npm run seed:demo` from `backend` with that Atlas URI. The seed includes public demo accounts using the shared password `Demo1234!`; do not use it with a production database.
+
+Render's free web service can sleep when idle, and its local filesystem is ephemeral. Uploaded attachment files may disappear after a restart or redeploy; use persistent/object storage if uploads must be retained.
+
 ## Roles and main workflows
 
 - **Customer:** register, create and review owned tickets, reply, upload permitted attachments, request a password reset, and reopen recently resolved tickets.
