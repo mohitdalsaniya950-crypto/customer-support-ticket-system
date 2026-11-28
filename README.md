@@ -1,0 +1,102 @@
+# SupportDesk
+
+SupportDesk is a MERN customer-support workspace for customer requests, staff queues, ticket conversations, notifications, and team administration.
+
+## Requirements
+
+- Node.js 18 or newer
+- MongoDB (local or Atlas)
+- npm
+
+## Run locally
+
+### Backend
+
+```powershell
+cd backend
+npm install
+Copy-Item .env.example .env
+```
+
+Set `MONGO_URI` and a unique, high-entropy `JWT_SECRET` in `backend/.env`. Start the API:
+
+```powershell
+npm run dev
+```
+
+The API listens on `http://localhost:5000`; health is available at `http://localhost:5000/api/health`.
+
+To create the initial administrator, set `ADMIN_NAME`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` (at least 12 characters) in `.env`, then run `npm run seed` once. The seed script only creates an account if that email is unused; it never resets or modifies an existing account.
+
+For a populated demo workspace, run `npm run seed:demo`. This creates realistic e-commerce users and 50 tickets across open, assigned, in-progress, pending, resolved, and closed states. The demo accounts use the password `Demo1234!`; example logins include `admin@supportdesk.demo`, `priya.manager@supportdesk.demo`, `sofia.support@supportdesk.demo`, and `olivia.chen@example.com`.
+
+### Frontend
+
+In another terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open the Vite URL (normally `http://localhost:5173`). Set `CLIENT_URL` in the backend environment if the frontend uses a different origin.
+For a non-local API, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_URL` to the public API base URL.
+
+## Roles and main workflows
+
+- **Customer:** register, create and review owned tickets, reply, upload permitted attachments, request a password reset, and reopen recently resolved tickets.
+- **Employee:** view assigned work and open unassigned tickets, claim available work, update owned ticket status, reply, and add private internal notes.
+- **Manager:** view team workload, assign employees, manage ticket lifecycle, and export reports.
+- **Admin:** all manager workflows plus user creation, role management, account activation, and category management.
+
+Ticket records retain their original embedded comments for backwards compatibility. New comments, activity events, notifications, and attachments are stored separately. Schema additions are additive; the app does not reset or delete existing user or ticket data.
+
+## Configuration
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `PORT` | API port | `5000` |
+| `MONGO_URI` | MongoDB connection string | Local development database |
+| `JWT_SECRET` | JWT signing secret; keep private and unique | Required |
+| `CLIENT_URL` | Allowed frontend origin | `http://localhost:5173` |
+| `RESEND_API_KEY`, `MAIL_FROM` | Optional Resend password-reset delivery | Unset (reset email returns 503) |
+| `UPLOAD_DIR` | Local attachment storage directory | `uploads` relative to backend working directory |
+| `SLA_RESPONSE_HOURS`, `SLA_HIGH_RESPONSE_HOURS`, `SLA_CRITICAL_RESPONSE_HOURS` | First-response targets by priority | 24 / 8 / 4 hours |
+| `SLA_RESOLUTION_HOURS`, `SLA_HIGH_RESOLUTION_HOURS`, `SLA_CRITICAL_RESOLUTION_HOURS` | Resolution targets by priority | 72 / 48 / 24 hours |
+| `TICKET_REOPEN_WINDOW_DAYS` | Customer reopen window | 7 days |
+
+Attachments are limited to 5 MiB and PDF/JPEG/PNG signatures are checked. Local disk storage is for development; production deployments should use private object storage, malware scanning, backups, and retention controls. Do not commit `.env`, uploads, or user data.
+
+## API overview
+
+All application endpoints are under `/api`; authenticated endpoints use `Authorization: Bearer <token>`.
+
+- `/auth`: registration, login, profile, logout, and password reset
+- `/tickets`: ticket list/detail/create/update, stats, comments, activity, and reopen
+- `/users`: admin user management
+- `/categories`: category listing and admin configuration
+- `/notifications`: recipient-scoped list/read actions
+- `/analytics`: role-scoped overview, team workload, and CSV export
+- `/attachments`: authenticated ticket upload, listing, download, and admin/manager deletion
+
+See [docs/API.md](./docs/API.md) for request shapes and access rules.
+
+## Verification
+
+```powershell
+cd backend
+npm test
+npm audit --omit=dev
+```
+
+```powershell
+cd frontend
+npm run build
+```
+
+The backend tests are database-independent domain tests. Live API smoke checks should use read-only routes unless a dedicated test database is configured.
+
+## Project documentation
+
+See [docs/](./docs/) for the requirements, architecture, database model, API reference, testing notes, and project report. The UI direction and interaction notes are in [frontend/DESIGN.md](./frontend/DESIGN.md).

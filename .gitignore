@@ -1,0 +1,7 @@
+node_modules
+.env
+dist
+uploads
+*.zip
+DEMO-CREDENTIALS.txt
+.DS_Store
