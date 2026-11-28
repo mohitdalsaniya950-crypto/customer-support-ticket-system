@@ -20,6 +20,7 @@ services:
   - type: web
     name: supportdesk-web
     runtime: static
+    rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     envVars:
