@@ -17,8 +17,9 @@ services:
       - key: CLIENT_URL
         value: https://supportdesk-web.onrender.com
 
-  - type: static
+  - type: web
     name: supportdesk-web
+    runtime: static
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     envVars:
