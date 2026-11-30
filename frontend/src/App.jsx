@@ -58,7 +58,9 @@ function Auth({ onLogin, resetMode = false }) {
         onLogin(data.user);
       }
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'Could not connect to the server. Try again.');
+      setError(requestError.code === 'ECONNABORTED' || requestError.code === 'ETIMEDOUT'
+        ? 'The server is taking too long to respond. Please try again shortly.'
+        : requestError.response?.data?.message || 'Could not connect to the server. Try again.');
     } finally {
       setPending(false);
     }

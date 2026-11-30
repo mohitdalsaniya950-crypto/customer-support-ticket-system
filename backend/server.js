@@ -27,6 +27,9 @@ if (!['http:', 'https:'].includes(clientUrl.protocol)) {
   throw new Error('CLIENT_URL must use HTTP or HTTPS.');
 }
 const allowedOrigins = [clientUrl.origin];
+if (process.env.NODE_ENV === 'production') {
+  allowedOrigins.push('https://supportdesk-web.onrender.com');
+}
 if (clientUrl.hostname === 'localhost' || clientUrl.hostname === '127.0.0.1') {
   const alternateHost = clientUrl.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
   allowedOrigins.push(`${clientUrl.protocol}//${alternateHost}${clientUrl.port ? `:${clientUrl.port}` : ''}`);
