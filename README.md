@@ -30,6 +30,8 @@ To create the initial administrator, set `ADMIN_NAME`, `ADMIN_EMAIL`, and a uniq
 
 For a populated demo workspace, run `npm run seed:demo`. This creates realistic e-commerce users and 50 tickets across open, assigned, in-progress, pending, resolved, and closed states. The demo accounts use the password `Demo1234!`; example logins include `admin@supportdesk.demo`, `priya.manager@supportdesk.demo`, `sofia.support@supportdesk.demo`, and `olivia.chen@example.com`.
 
+To copy an existing local database to an empty Atlas/Render database, keep `MONGO_URI` pointed at the local source and set `MONGO_TARGET_URI` in the ignored `backend/.env` file to the destination URI from Render. Pause writes to both the local source and Render API while migrating. Run `npm run migrate:db -- --dry-run` first, then `npm run migrate:db` from `backend`. The command refuses to proceed if the source and target are the same database, if the target contains documents, or if either database contains unsupported views. Empty collections already created by the API are allowed. It copies collection options, indexes, and documents, then verifies document counts. If interrupted, the target may be partially copied; use a fresh empty target before retrying. Never commit either connection string or database records. The Render API's `MONGO_URI` must point to the same destination database after migration.
+
 ### Frontend
 
 In another terminal:
