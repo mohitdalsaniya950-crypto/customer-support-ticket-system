@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 const sourceUri = process.env.MONGO_SOURCE_URI?.trim() || process.env.MONGO_URI?.trim();
 const targetUri = process.env.MONGO_TARGET_URI?.trim();
 const dryRun = process.argv.includes('--dry-run');
+const mergeExistingUsers = process.argv.includes('--merge-existing-users');
 const batchSize = 500;
 
 if (!sourceUri) {
@@ -23,13 +24,14 @@ function collectionList(connection) {
   return connection.db.listCollections({}, { nameOnly: false }).toArray();
 }
 
-async function copyCollection(sourceInfo, sourceDb, targetDb, targetCollectionNames) {
+async function copyCollection(sourceInfo, sourceDb, targetDb, targetCollectionNames, targetInitialCounts) {
   const { name, options = {} } = sourceInfo;
   const sourceCollection = sourceDb.collection(name);
   const targetCollection = targetCollectionNames.has(name)
     ? targetDb.collection(name)
     : await targetDb.createCollection(name, options);
   const sourceCount = await sourceCollection.countDocuments();
+  const expectedTargetCount = sourceCount + (targetInitialCounts.get(name) || 0);
 
   const indexes = (await sourceCollection.indexes())
     .filter(index => index.name !== '_id_')
@@ -51,8 +53,8 @@ async function copyCollection(sourceInfo, sourceDb, targetDb, targetCollectionNa
   }
 
   const targetCount = await targetCollection.countDocuments();
-  if (targetCount !== sourceCount) {
-    throw new Error(`Count mismatch after copying ${name}: source=${sourceCount}, target=${targetCount}.`);
+  if (targetCount !== expectedTargetCount) {
+    throw new Error(`Count mismatch after copying ${name}: expected=${expectedTargetCount}, target=${targetCount}.`);
   }
 
   return { name, count: sourceCount };
@@ -93,13 +95,31 @@ try {
     }))
   );
   const nonEmptyTargets = targetCounts.filter(collection => collection.count > 0);
-  if (nonEmptyTargets.length) {
+  const nonUserData = nonEmptyTargets.filter(collection => collection.name !== 'users');
+  if (nonUserData.length) {
     throw new Error(
-      `Target database must contain no documents before migration. Found data in: ${nonEmptyTargets.map(info => info.name).join(', ')}. No data was copied.`
+      `Target contains documents outside the users collection: ${nonUserData.map(info => info.name).join(', ')}. No data was copied.`
     );
   }
 
+  const existingUserCount = targetCounts.find(info => info.name === 'users')?.count || 0;
+  if (existingUserCount && !mergeExistingUsers) {
+    throw new Error('Target already has users. Re-run with --merge-existing-users only if you intend to preserve them and add the source users.');
+  }
+  if (existingUserCount) {
+    const sourceUsers = await source.db.collection('users').find({}, { projection: { _id: 1, email: 1 } }).toArray();
+    const targetUsers = await target.db.collection('users').find({}, { projection: { _id: 1, email: 1 } }).toArray();
+    const sourceEmails = new Set(sourceUsers.map(user => user.email?.trim().toLowerCase()));
+    const sourceIds = new Set(sourceUsers.map(user => String(user._id)));
+    const conflictingEmails = targetUsers.filter(user => sourceEmails.has(user.email?.trim().toLowerCase()));
+    const conflictingIds = targetUsers.filter(user => sourceIds.has(String(user._id)));
+    if (conflictingEmails.length || conflictingIds.length) {
+      throw new Error('Target users conflict with source users by email or ID. No data was copied.');
+    }
+  }
+
   const targetCollectionNames = new Set(targetCollections.map(info => info.name));
+  const targetInitialCounts = new Map(targetCounts.map(info => [info.name, info.count]));
   const sourceCounts = await Promise.all(
     sourceCollections.map(async info => ({
       name: info.name,
@@ -109,15 +129,18 @@ try {
   const totalDocuments = sourceCounts.reduce((total, collection) => total + collection.count, 0);
 
   console.log(
-    `${dryRun ? 'Dry run' : 'Migration'}: ${sourceCollections.length} collections, ${totalDocuments} documents.`
+    `${dryRun ? 'Dry run' : 'Migration'}: ${sourceCollections.length} source collections, ${totalDocuments} source documents.`
   );
+  if (existingUserCount) {
+    console.log(`Existing target users preserved: ${existingUserCount}`);
+  }
   for (const collection of sourceCounts) {
     console.log(`${collection.name}: ${collection.count}`);
   }
 
   if (!dryRun) {
     for (const info of sourceCollections) {
-      await copyCollection(info, source.db, target.db, targetCollectionNames);
+      await copyCollection(info, source.db, target.db, targetCollectionNames, targetInitialCounts);
     }
     console.log('Migration completed and document counts verified.');
   }
